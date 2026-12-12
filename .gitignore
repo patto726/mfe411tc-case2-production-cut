@@ -1,0 +1,17 @@
+# The case dataset is confidential and must not be committed.
+data/
+Cut.csv
+*.csv
+
+# Local environments and generated result files.
+.venv/
+__pycache__/
+*.pyc
+results/
+figures/
+
+# Local report-building intermediates.
+build/
+*.pdf
+*.docx
+*.pptx
