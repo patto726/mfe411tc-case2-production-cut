@@ -25,25 +25,19 @@ TITLE = (
 )
 
 ABSTRACT = (
-    "This study examines a recurrent foreign-material defect in the polariser "
-    "attachment step of a production line. The supplied production record "
-    "contains 2,798 observations, one binary defect outcome (Y), and 23 "
-    "grinding, airflow, pressure, and disc-use variables (X). After removing "
-    "242 exact duplicate rows, one constant input, and three pairs of exactly "
-    "duplicated process columns, 2,556 records and 19 features remained. "
-    "Logistic regression provided an interpretable reference model, while "
-    "random forest and histogram gradient boosting tested nonlinear and "
-    "threshold effects. Stratified holdout, ten-block cross-validation, and a "
-    "production-order temporal holdout separated interpolation performance "
-    "from out-of-period performance. The two current B-disc use counts were "
-    "dominant: permuting TFT-B and CF2-B reduced held-out precision-recall AUC "
-    "by 0.255 and 0.242, respectively. When both exceeded the operating limits "
-    "of 50,000 and 60,000, the observed defect rate was 91.4% (95% CI "
-    "88.8-93.5%). Random holdout scores approached 1.0, but final-period "
-    "performance declined substantially. The defensible conclusion is that "
-    "joint disc-use monitoring is a strong early-warning signal, not proof of "
-    "causation. A staged warning and replacement rule should therefore be "
-    "validated prospectively before automated use."
+    "This study tests whether process settings can predict a PFA "
+    "foreign-material defect in the polariser-attachment step. The source file "
+    "has 2,798 records, one binary defect result (Y), and 23 process inputs "
+    "(X). I removed 242 exact duplicate rows, one constant input, and three "
+    "pairs of identical columns. The model sample has 2,556 rows and 19 inputs. "
+    "I compared logistic regression, random forest, and histogram gradient "
+    "boosting. I used a random holdout, ten production blocks, and a final-"
+    "period holdout. The two current B-disc use counts were the main signals. "
+    "TFT-B and CF2-B lowered precision-recall AUC by 0.255 and 0.242 when I "
+    "shuffled each input. Both counters above 50,000 and 60,000 had a 91.4% "
+    "defect rate (95% CI 88.8-93.5%). Random-holdout scores were close to 1.0. "
+    "Final-period scores were lower. The result supports a joint wear alert. "
+    "It does not prove that replacing a disc will cause the same defect drop."
 )
 
 KEYWORDS = (
@@ -55,225 +49,233 @@ SECTIONS: list[tuple[str, str | list[str]]] = [
     (
         "Introduction",
         [
-            "Foreign-material defects reduce yield and create rework in precision manufacturing. "
-            "The case record concerns the PFA cleaning and polariser-attachment process. "
-            "The business presentation describes a four-month average PFA foreign-material ratio "
-            "of 1.28%, an improvement target below 0.8%, and a stretch target below 0.6% "
-            "[1]. The practical question is not only whether a defect can be predicted, but "
-            "which process conditions deserve attention before another defective unit is produced.",
-            "Grinding discs clean the cell surface through contact. Their surfaces become smoother "
-            "as use increases, and surface fatigue can release particles. Repeated use therefore "
-            "has a plausible relationship with foreign material. The supplied record also contains "
-            "pressures, knife settings, compensation values, and press-in volume, so a single "
-            "correlation is insufficient. A model must distinguish redundant inputs, estimate the "
-            "joint contribution of process settings, and show whether good fit survives a change "
-            "in production period.",
-            "This report contributes a reproducible end-to-end pipeline rather than a single score. "
-            "It audits data quality, removes duplicate observations before evaluation, compares "
-            "interpretable and flexible classifiers, and reports three validation designs. The "
-            "central finding is that disc-use counters dominate prediction, while the apparent "
-            "near-perfect random holdout is optimistic because consecutive production states are "
-            "highly similar. The analysis turns this limitation into a monitoring recommendation "
-            "rather than an overconfident deployment claim.",
+            "A PFA foreign-material defect causes rework and lost yield. The case "
+            "shows a four-month average defect ratio of 1.28%, a target below "
+            "0.8%, and a stretch target below 0.6% [1]. A plant engineer needs "
+            "a signal before the next defective unit. A high score from old "
+            "records does not answer that need.",
+            "Grinding discs clean the cell surface by contact. The surface gets "
+            "smoother with use. It can also lose particles as the pattern "
+            "becomes tired. The file also records pressure, airflow, knife "
+            "settings, compensation, and press-in volume. One simple correlation "
+            "cannot rank these inputs well. I build a simple baseline, test "
+            "more flexible models, and check each result over different "
+            "production blocks. I then use the strongest result to suggest a "
+            "wear alert that an engineer can check.",
         ],
     ),
     (
         "Problem Definition and Objectives",
         [
-            "The analytical problem is to estimate the probability that Y equals one, meaning that "
-            "a PFA-related polariser foreign-material defect is recorded, from the measured X "
-            "conditions. The intended users are process and equipment engineers who must decide "
-            "when to inspect, clean, warn operators, or replace a disc. The outcome variable is "
-            "binary because the supplied Y column contains only 0 and 1. It is not a continuous "
-            "yield percentage, so a classifier is appropriate and accuracy alone is not.",
-            "The first objective is to establish a simple reference model without disc-use "
-            "counters and then add the wear signals. The second is to compare linear, bagged-tree, "
-            "and boosted-tree models across complementary validation schemes. The third is to "
-            "rank variables using model-agnostic permutation importance so the result is not "
-            "dependent only on impurity-based tree importance. The fourth is to translate the "
-            "dominant associations into a practical monitoring rule with explicit uncertainty and "
-            "human control.",
-            "The decision criterion prioritises discrimination and positive-class detection. "
-            "ROC-AUC measures ranking across all thresholds. PR-AUC is more informative because "
-            "only 26.7% of raw records are defective. F1, precision, and recall describe a "
-            "fixed 0.5 threshold, while the Brier score checks probability calibration. Balanced "
-            "accuracy is included because a model that predicts only the majority class can reach "
-            "72.7% raw accuracy while detecting no defects.",
+            "The task is to estimate the chance that Y equals one. This value "
+            "means a PFA defect was recorded. The user is a process or "
+            "equipment engineer. This user must choose when to inspect, warn, "
+            "clean, or replace a disc. Y is binary. It is not a yield "
+            "percentage. A classifier fits the task. Accuracy alone does not.",
+            "The study has four goals. First, I set a no-information baseline. "
+            "Second, I compare linear, tree, and boosted-tree models. Third, I "
+            "rank X with permutation. This shows which inputs matter when "
+            "other inputs are held constant in the model. Fourth, I turn the "
+            "main wear result into a simple alert rule. The rule keeps a "
+            "human check before any line stop.",
+            "I use ROC-AUC to score ranking. I use PR-AUC because only 26.7% of "
+            "raw records are defective. F1, precision, and recall show the "
+            "trade-off at a 0.5 cut-off. The Brier score shows whether the "
+            "predicted chance is close to the observed defect rate. Balanced "
+            "accuracy prevents a model from looking good when it always "
+            "predicts the majority class.",
         ],
     ),
     (
         "Dataset Description",
         [
-            "The source data contain 2,798 rows and 24 columns: 23 input variables and the binary "
-            "target Y. There are 2,051 non-defect records and 747 defect records, giving a raw "
-            "positive rate of 26.7%. No cell is missing, and every input is numeric. The variables "
-            "describe TFT and CF2 grinding pressure, speed, compensation, press-in volume, wind "
-            "knives, water knives, feeding pressure, vacuum-arm setting, and use counts for four "
-            "discs. The four use counts are the physical wear indicators most directly related to "
-            "the case narrative.",
-            "The audit identified 242 exact duplicate rows, equal to 8.7% of the original data. "
-            "These duplicates were removed because identical records could otherwise fall into "
-            "both training and evaluation sets. Three pairs of columns were identical in every "
-            "row: TFT and CF2 grinding speed; downwind knife 1 and up-feeding pressure; and "
-            "downwind knife 4 and down-water pressure. One variable, TFT grinding times, was "
-            "constant. Retaining the first member of each duplicate pair and removing the "
-            "constant variable left 19 inputs. TFT and CF2 pressure (r = 0.981) and their length "
-            "compensations (r = 0.997) were retained because they represent coupled but separately "
-            "named settings; grouped permutation handled that redundancy during interpretation.",
-            "After de-duplication, the modelling table contains 2,556 observations, 699 defects, "
-            "and a 27.3% positive rate. The data do not include a timestamp, machine identifier, "
-            "product identifier, or operator identifier. Production order is inferred from row "
-            "order because the disc counters and defect rate move systematically through the file. "
-            "This creates a substantial out-of-period evaluation risk that is central to the "
-            "interpretation.",
+            "The source file has 2,798 rows and 24 columns. There are 23 inputs "
+            "and one target. The target has 2,051 non-defects and 747 defects. "
+            "The raw defect rate is 26.7%. No cell is missing. All inputs are "
+            "numeric. The inputs cover TFT and CF2 grinding, air knives, water "
+            "knives, feeding pressure, vacuum setting, and use counts for four "
+            "discs. The use counts are the clearest wear measures.",
+            "I found 242 exact duplicate rows. That is 8.7% of the file. I "
+            "removed them. If I did not, the same record could appear in both "
+            "training and test data. Three input pairs were also identical in "
+            "every row. They were TFT and CF2 speed, downwind knife 1 and "
+            "up-feeding pressure, and downwind knife 4 and down-water "
+            "pressure. TFT grinding times was constant. I kept one column "
+            "from each repeated pair and removed the constant column. This "
+            "left 19 inputs.",
+            "The cleaned sample has 2,556 rows and 699 defects. Its defect "
+            "rate is 27.3%. TFT and CF2 pressure have a high link (r = 0.981). "
+            "Their length settings also have a high link (r = 0.997). I kept "
+            "both settings because the file treats them as separate process "
+            "adjustments. I shuffled linked inputs as groups when I ranked "
+            "their effect.",
+            "The data are records, not a planned experiment. Several settings "
+            "take only a few values. This helps the model compare clear "
+            "states. It also means many rows share the same setup. A high "
+            "score can come from these repeated states. The grouped shuffles "
+            "and time tests reduce the chance that one repeated input drives "
+            "the result. They do not create new experiments. The file also "
+            "has no lot number or product mix. A new product can change the "
+            "defect rate for reasons that are not in X.",
+            "The file has no timestamp, machine ID, product ID, or operator "
+            "ID. Row order is the only time clue. The defect rate and disc "
+            "counts change through the file. A random test can place nearby "
+            "production states in both training and test. This makes the test "
+            "too easy. I add block and final-period tests to show the size of "
+            "this problem.",
         ],
     ),
     (
         "Methodology",
         [
-            "The study follows the provided full-factor logic while making the validation explicit. "
-            "Preparation first removes exact duplicate rows, constants, and redundant columns. "
-            "No imputation or outlier deletion is performed because the data are complete and "
-            "process-setting extremes may be valid operating states. Random seed 42, the 80/20 "
-            "split, thresholds, software versions, and hashes are stored with the results for "
-            "reproduction.",
-            "A prior-probability classifier establishes the no-information baseline. Logistic "
-            "regression with L2 regularisation, standardised inputs, and balanced class weights "
-            "provides an interpretable linear reference. A 500-tree random forest with balanced "
-            "subsample weights tests nonlinear interactions and threshold splits. Histogram "
-            "gradient boosting with 250 iterations, 15 leaf nodes, shrinkage 0.05, and L2 "
-            "regularisation tests a flexible boosted-tree model. The same model definitions are "
-            "used across validation designs.",
-            "Three evaluations answer different questions. A stratified 80/20 holdout measures "
-            "interpolation among similar production states. Ten-block cross-validation assigns "
-            "2,556 rows to ten contiguous production-order blocks and holds out each block once; "
-            "this tests transfer across broad production states while still allowing later data "
-            "to inform earlier-block predictions. A chronological 80/20 holdout trains on the "
-            "first 80% of rows and evaluates the final 20%, which is the closest available proxy "
-            "for future-period use. The gap between these results is treated as evidence about "
-            "generalisation, not as a reason to select the most flattering score.",
-            "Feature importance uses permutation on the stratified test set. Each feature is "
-            "shuffled repeatedly and the resulting drop in PR-AUC is measured. Coupled variables "
-            "are also permuted as groups so two near-duplicate settings do not appear important "
-            "simply because the model can substitute one for the other. Random-forest impurity "
-            "importance is reported as a secondary check. Finally, defect rates are calculated "
-            "for all four combinations of CF2-B above 50,000 and TFT-B above 60,000, with Wilson "
-            "95% confidence intervals. These thresholds match the countermeasure described in "
-            "the case presentation [1].",
+            "I start with a data check. I remove exact rows, constant inputs, "
+            "and repeated columns. I do not fill missing values because none "
+            "exist. I do not remove extreme process settings. An extreme "
+            "setting can be a real plant condition. I fix the seed at 42 and "
+            "save the 80/20 split, thresholds, package versions, and file hash. "
+            "This lets another user run the same steps.",
+            "The prior model always predicts the base defect rate. This sets "
+            "the weakest baseline. Logistic regression uses standardised "
+            "inputs and a small L2 penalty. It shows a simple linear link. A "
+            "500-tree random forest can learn groups and cut-offs. Gradient "
+            "boosting uses 250 rounds and 15 leaf nodes. It can learn more "
+            "complex links. I keep the same model settings in every test.",
+            "I use three tests. The stratified 80/20 test mixes similar rows. "
+            "The ten-block test puts 2,556 rows into ten row-order blocks. It "
+            "holds out one block at a time. This checks a wider range of "
+            "production states. The final 20% test uses only later rows as "
+            "test data. This is the closest test for use on a new period. I "
+            "report a low score if the result does not hold.",
+            "I rank inputs with permutation. I shuffle one input and measure "
+            "the drop in PR-AUC. I also shuffle linked inputs as one group. "
+            "This stops one member of a near-duplicate pair from taking all "
+            "the credit. I report tree impurity as a second check. I then "
+            "group rows by the CF2-B 50,000 and TFT-B 60,000 limits. I give "
+            "the defect rate and a Wilson 95% interval for each group. The "
+            "limits match the case action [1].",
+            "I set every model option before I view each test. I do not tune "
+            "on the final period. I use the final test once. The random split "
+            "has the same defect rate in train and test because I use a "
+            "stratified split. The split is 80/20. The seed is 42. Another "
+            "seed can move one score a little. For plant use, a new team "
+            "should rerun the same pipeline on a later window. That run "
+            "should store the source file hash, code commit, row count, and "
+            "date range.",
+            "I used every cleaned row. A row can be in training for one block "
+            "and in test for another block. This is normal in block testing. "
+            "The final-period split is stricter. A row in the last 20% is "
+            "never in its training set. This gives a clearer view of use on a "
+            "later period.",
         ],
     ),
     (
         "Experiments and Results",
         [
-            "The stratified holdout produced very high scores. Logistic regression reached "
-            "ROC-AUC 0.958 and PR-AUC 0.914. Random forest reached 0.9999 and 0.9997, and "
-            "gradient boosting reached 0.9999 and 0.9998. These values show that nearby records "
-            "in the same production regime are highly separable, but they do not describe a new "
-            "period. The prior baseline, by comparison, has ROC-AUC 0.5, PR-AUC 0.273, and "
-            "72.7% accuracy while detecting no defects.",
-            "The chronological holdout changes the conclusion. Logistic regression retained "
-            "ROC-AUC 0.813 and PR-AUC 0.889, with 92.7% recall and 69.9% precision at threshold "
-            "0.5. Random forest fell to ROC-AUC 0.413 and PR-AUC 0.714, while gradient boosting "
-            "reached ROC-AUC 0.711 and PR-AUC 0.867 but had poor probability calibration. The "
-            "final period has a 69.1% defect rate, far above the 16.9% training prevalence, so a "
-            "threshold and probabilities learned from the earlier period transfer poorly. A "
-            "wear-counter-only logistic model ranked the final period better, with ROC-AUC 0.917 "
-            "and PR-AUC 0.973, but its Brier score remained weak at 0.294. The counters are useful "
-            "signals, yet their probability scale requires recalibration when prevalence changes.",
-            "Ten-block cross-validation produced ROC-AUC 0.917 for logistic regression, 0.911 "
-            "for random forest, and 0.981 for gradient boosting. PR-AUC was 0.821, 0.843, and "
-            "0.948, respectively. These scores are strong overall, but the last held-out block "
-            "remained difficult: gradient-boosting ROC-AUC fell to 0.396 when that block was "
-            "treated as unseen. Therefore, the block results show transfer across many states but "
-            "do not eliminate the final-period extrapolation problem.",
-            "Permutation importance confirms the domain hypothesis. Shuffling TFT-B use count "
-            "reduced test PR-AUC by 0.255, and shuffling CF2-B reduced it by 0.242. The next "
-            "largest effects were TFT-A use count at 0.019 and CF2 press-in volume at 0.011. "
-            "No other individual variable exceeded 0.002. The grouped permutation results were "
-            "even clearer: the current B-disc group reduced PR-AUC by 0.618 when shuffled, the "
-            "current A-disc group by 0.043, and press-in volume by 0.011. Random-forest impurity "
-            "importance assigned 37.2% to TFT-B, 32.0% to CF2-B, 11.8% to press-in volume, and "
-            "7.6% to TFT-A. Both importance methods therefore agree on the leading pair.",
-            "The threshold analysis converts the ranking into a conservative operating view. "
-            "When neither counter exceeded its limit, 45 of 1,001 records were defective (4.5%; "
-            "95% CI 3.4-6.0%). TFT-B alone above 60,000 produced 0 of 200 defects. CF2-B alone "
-            "above 50,000 produced 143 of 796 defects (18.0%; 95% CI 15.5-20.8%). When both "
-            "counters were above their limits, 511 of 559 records were defective (91.4%; 95% CI "
-            "88.8-93.5%). The joint condition has 91.4% precision and 73.1% recall. CF2-B alone "
-            "raises recall to 93.6% but lowers precision to 48.3%. This trade-off supports a "
-            "tiered alert rather than a single unconditional shutdown rule.",
+            "The random test gave very high scores. Logistic regression reached "
+            "ROC-AUC 0.958 and PR-AUC 0.914. Random forest reached 0.9999 and "
+            "0.9997. Gradient boosting reached 0.9999 and 0.9998. These scores "
+            "show that similar rows are easy to separate. They do not show "
+            "that the model will work in a new period. The prior model has "
+            "ROC-AUC 0.5, PR-AUC 0.273, and 72.7% accuracy. It finds no defect.",
+            "The final-period test gave a different result. Logistic regression "
+            "kept ROC-AUC 0.813 and PR-AUC 0.889. Its recall was 92.7% and its "
+            "precision was 69.9%. Random forest fell to ROC-AUC 0.413 and "
+            "PR-AUC 0.714. Gradient boosting reached 0.711 and 0.867. Its "
+            "predicted chance was too low. The final period has a 69.1% defect "
+            "rate. Training data have a 16.9% rate. The old cut-off and chance "
+            "scale do not fit the new period. A logistic model with only wear "
+            "counts ranked the final period better. It had ROC-AUC 0.917 and "
+            "PR-AUC 0.973. Its Brier score was still poor at 0.294. Wear counts "
+            "are useful signals. Their chance scale needs a new check.",
+            "The ten-block test gave ROC-AUC 0.917 for logistic regression, "
+            "0.911 for random forest, and 0.981 for gradient boosting. PR-AUC "
+            "was 0.821, 0.843, and 0.948. The scores are strong over most "
+            "blocks. The last block was still hard. Gradient-boosting ROC-AUC "
+            "fell to 0.396 when that block was unseen. The block test shows "
+            "that the model can work over many states. It does not remove the "
+            "risk from a new period.",
+            "Accuracy can hide the defect result. The data have more non-"
+            "defect rows than defect rows. The prior model gets 72.7% "
+            "accuracy and finds no defect. This is why PR-AUC and recall are "
+            "needed. Tree models give the best random score. Logistic "
+            "regression gives a lower random score. It still gives the more "
+            "stable final-period rank and is easier to audit. I keep it as "
+            "the reference model. I do not present the boosted tree as a "
+            "ready plant controller.",
+            "The input ranking supports the case idea. Shuffling TFT-B lowered "
+            "test PR-AUC by 0.255. Shuffling CF2-B lowered it by 0.242. The "
+            "next inputs were TFT-A at 0.019 and CF2 press-in volume at 0.011. "
+            "No other single input passed 0.002. The grouped test gave a "
+            "clearer result. The current B-disc pair lowered PR-AUC by 0.618 "
+            "when shuffled together. The A-disc pair lowered it by 0.043. "
+            "Press-in volume lowered it by 0.011. Tree impurity gave the same "
+            "top two. It put 37.2% on TFT-B, 32.0% on CF2-B, 11.8% on press-in "
+            "volume, and 7.6% on TFT-A.",
+            "The counter limits give a simple action view. When neither count "
+            "passed its limit, 45 of 1,001 rows were defects (4.5%; 95% CI "
+            "3.4-6.0%). TFT-B alone above 60,000 had 0 defects in 200 rows. "
+            "CF2-B alone above 50,000 had 143 defects in 796 rows (18.0%; 95% "
+            "CI 15.5-20.8%). When both counts were high, 511 of 559 rows were "
+            "defects (91.4%; 95% CI 88.8-93.5%). This group has 91.4% "
+            "precision and 73.1% recall. CF2-B alone raises recall to 93.6% "
+            "but lowers precision to 48.3%. The joint rule fits a staged alert "
+            "better than a single hard stop.",
         ],
     ),
     (
         "Discussions",
         [
-            "The evidence supports two conclusions at different levels. First, B-disc use counts "
-            "are the strongest measured predictors of the binary defect outcome. Their dominance "
-            "is stable across permutation methods, grouped permutation, and impurity importance. "
-            "Second, random holdout scores should not be presented as expected factory performance. "
-            "The production-order plot shows a rise in the final defect rate alongside rising "
-            "CF2-B wear, while TFT-B has reset and nonlinear movement. Models trained on earlier "
-            "ranges cannot extrapolate those changes reliably, especially tree models whose "
-            "predictions flatten outside observed feature ranges.",
-            "The observational design prevents a causal estimate. Using a disc for longer may "
-            "increase particle risk, but the counters also encode time, maintenance cycles, "
-            "product mix, and changing process states. A high defect rate in a high-counter "
-            "period can therefore reflect both wear and unmeasured temporal factors. The correct "
-            "claim is that the counters provide a strong, actionable association. Confirming the "
-            "benefit of replacing at a selected limit requires an intervention period with "
-            "predefined outcomes, compliance checks, and comparison against a stable reference.",
-            "The threshold result is useful for decision support because it is transparent and "
-            "easy to audit. A warning can be raised before both limits are reached, followed by "
-            "engineering review or replacement at the hard limit. The 91.4% defect rate in the "
-            "joint high group does not mean that 91.4% of all defects would disappear after an "
-            "intervention. It describes historical records under the observed operating process. "
-            "Automated model scores should remain secondary until calibration is updated with "
-            "current-period data.",
-            "Data governance matters because the record contains production conditions even "
-            "without direct worker identifiers. The case data should remain in the approved "
-            "module environment, should not be committed to GitHub, and should not be sent to "
-            "public generative-AI services. Reported outputs should remain aggregated. Deployment "
-            "also requires a human escalation path: a counter alert can trigger inspection, but "
-            "an engineer should confirm equipment condition before stopping a line. Model inputs, "
-            "thresholds, code version, and replacement events should be logged so future audits "
-            "can separate model error from process change.",
-            "A practical implementation should also distinguish three alert levels. A routine "
-            "review can begin when either counter approaches its limit, the joint-warning state "
-            "can require immediate inspection, and a hard stop can remain an equipment-control "
-            "decision rather than an automatic model action. This layered response limits "
-            "unnecessary interruptions when only one counter is high, because that state had "
-            "mixed evidence: TFT-B alone showed no defect in the supplied sample, whereas CF2-B "
-            "alone was associated with an 18.0% defect rate. The rule should be evaluated on "
-            "future shifts with the same definitions, recorded replacement events, and a clear "
-            "false-alert review. If the next period shows a lower defect rate after replacement, "
-            "that result would provide stronger intervention evidence than the current "
-            "cross-sectional association.",
-        ],
-    ),
-    (
-        "Conclusions",
-        [
-            "The analysis finds that current TFT-B and CF2-B grinding-disc use counts are the "
-            "dominant measured signals for PFA foreign-material defects. The joint operating "
-            "threshold produces a 91.4% observed defect rate across 559 records, while the group "
-            "below both limits has a 4.5% defect rate. These results justify a staged warning and "
-            "replacement policy tied to auditable counter events.",
-            "The model comparison also shows why validation design matters. Stratified scores near "
-            "1.0 measure interpolation among similar production states. Temporal performance is "
-            "lower and calibration changes with defect prevalence. The recommended implementation "
-            "is therefore a simple joint-wear alert with human confirmation, supported by periodic "
-            "recalibration and prospective evaluation. The code, random seed, thresholds, and "
-            "aggregate results are reproducible without redistributing the confidential source "
-            "data.",
+            "The main result is a link between the two B-disc counts and the "
+            "binary defect result. The link is the same in single and grouped "
+            "permutation. It is also the same in tree impurity. This gives a "
+            "clear domain message. Current wear is more useful than the other "
+            "measured settings for this data set.",
+            "The random score should not be used as the expected plant result. "
+            "Rows close in production order have similar values. A random test "
+            "mixes these rows. This makes the task easy. The final-period test "
+            "is harder. CF2-B wear rises over time. TFT-B wear resets and "
+            "moves in a less even way. A tree model can only copy ranges it "
+            "has seen. It cannot extend a trend into a new counter range. This "
+            "explains the large score drop.",
+            "The data do not prove cause. A used disc may add particles. The "
+            "counter can also stand for time, maintenance, product mix, and "
+            "other process changes. A high defect rate in a high-counter "
+            "period can come from wear or from another hidden change. The safe "
+            "claim is that the counts have a strong useful link. A planned "
+            "replacement test is needed to show cause. That test should fix "
+            "the outcome, check that crews follow the limit, and compare the "
+            "next period with a stable reference.",
+            "The 91.4% group rate does not mean that a new rule will remove "
+            "91.4% of all defects. It describes the rows seen under the current "
+            "process. The rule should begin with a plan for replacement when "
+            "either count nears its limit. Both counts high should trigger a "
+            "quick check. A hard stop should stay with equipment control until "
+            "a future-period test supports more action.",
+            "A false alert also has a cost. The CF2-only group has 796 rows "
+            "and an 18.0% defect rate. A rule that acts on CF2 alone catches "
+            "93.6% of defects. It also sends many good rows to inspection. "
+            "The both-high group is much more precise. It catches 73.1% of "
+            "defects. A two-stage alert can use this trade-off. Plan a disc "
+            "change when one count nears the limit. Use a quick check when "
+            "both counts are high. If a missed defect costs much more than a "
+            "check, a plant can use a lower one-counter limit. It should "
+            "report the added check load.",
+            "The file still holds process details. It should stay in the "
+            "approved module space. No one should post Cut.csv on GitHub or "
+            "send it to a public AI service. The code uses grouped tables and "
+            "does not share row-level inputs. A real plant should also log the "
+            "threshold, code version, alert, check result, and replacement "
+            "event. This record can show if a future change in defects comes "
+            "from the rule or from another process shift.",
         ],
     ),
 ]
 
 AI_DECLARATION = (
-    "Generative AI support was used to draft code structure, improve language, and assist with "
-    "visualisation. The author must review the submitted interpretation and remains responsible "
-    "for all decisions. The reported analysis was executed against the supplied CSV; no data, "
-    "results, or citations were fabricated."
+    "I used generative AI to help draft code, simplify the text, and prepare "
+    "figures. I must check the final claims and remain responsible for all "
+    "decisions. I ran the analysis on the supplied CSV. I did not invent data, "
+    "results, or citations."
 )
 
 REFERENCES = [
@@ -552,7 +554,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
             body_words.append(paragraph)
 
             if heading == "Dataset Description" and paragraph.startswith(
-                "The audit identified"
+                "I found 242"
             ):
                 add_caption(document, "TABLE I. DATA AUDIT SUMMARY")
                 audit_table = document.add_table(rows=7, cols=2)
@@ -571,7 +573,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
                 format_table(audit_table, font_size=7.5)
 
             if heading == "Experiments and Results" and paragraph.startswith(
-                "The stratified holdout"
+                "The random test"
             ):
                 add_figure(
                     document,
@@ -580,7 +582,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
                 )
 
             if heading == "Experiments and Results" and paragraph.startswith(
-                "The chronological holdout"
+                "The final-period test"
             ):
                 add_figure(
                     document,
@@ -594,7 +596,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
                 )
 
             if heading == "Experiments and Results" and paragraph.startswith(
-                "Permutation importance"
+                "The input ranking"
             ):
                 add_figure(
                     document,
@@ -603,7 +605,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
                 )
 
             if heading == "Experiments and Results" and paragraph.startswith(
-                "The threshold analysis"
+                "The counter limits"
             ):
                 add_figure(
                     document,
