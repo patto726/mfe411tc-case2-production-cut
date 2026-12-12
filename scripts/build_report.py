@@ -630,7 +630,7 @@ def build_report(template: Path, results_dir: Path, output_docx: Path) -> int:
     paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
     run = paragraph.add_run(
         "Reproducible Python source code: "
-        "https://github.com/<student-username>/mfe411tc-case2-production-cut"
+        "https://github.com/patto726/mfe411tc-case2-production-cut"
     )
     run.font.name = "Times New Roman"
     run.font.size = Pt(10)
